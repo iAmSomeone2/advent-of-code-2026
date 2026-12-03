@@ -141,7 +141,7 @@ class Initializer {
 
         // if (hasFile(challengePath)) return; // Nothing to do.
 
-        const challengeUrl = new URL(`./day/${this.#day}`, Initializer.#basePath);
+        const challengeUrl = new URL(`./day/${this.#day}#part2`, Initializer.#basePath);
         const config = globalThis.structuredClone(this.#fetchConfig);
         config.headers = {
             ...config.headers,

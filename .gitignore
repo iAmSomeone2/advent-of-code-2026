@@ -1,5 +1,6 @@
 .env*
 [0-9{1,2}].html
+[0-9{1,2}].md
 input.txt
 
 # Build artifacts

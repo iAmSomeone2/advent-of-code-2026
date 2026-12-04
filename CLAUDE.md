@@ -15,15 +15,39 @@ Personal workspace for the 2026 Advent of Code challenge. It is a casual challen
 
 These rules cover puzzle solutions only. Changes to the tooling (`init-day.mjs`) are fine.
 
-## Layout and tooling
+## Layout
 
-- One directory per puzzle day: `day01` ... `day25` (zero-padded). Each holds the puzzle page (`<day>.html`, unpadded, e.g. `1.html`) and `input.txt`.
-- `init-day.mjs` is the only tooling. It creates `dayNN/` and downloads the puzzle page and personal input from adventofcode.com. There is no build, lint, or test setup. Run it with Node (needs a version with `import.meta.main` and `process.loadEnvFile`, i.e. a recent Node):
+Solutions are in Rust (edition 2024), in a Cargo workspace. The root `Cargo.toml` has `members = ["./day*/"]`, so any new `dayNN/` crate is picked up automatically.
 
-  ```sh
-  node init-day.mjs <day>    # day in [1,25]
-  ```
+Each `dayNN/` is its own crate (`aoc_2026_dayNN`) with:
+
+- `src/lib.rs`: the solution (`part_one`, `part_two`, helpers) plus its `#[cfg(test)]` unit tests. The lib is named `aoc_dayNN`.
+- `src/main.rs`: thin binary that calls into the lib (`use aoc_dayNN::*`).
+- `benches/aoc_bench.rs`: Criterion benchmark (`harness = false`) that imports the lib.
+- `<n>.html` (puzzle page, unpadded, e.g. `2.html`) and `input.txt`, both gitignored.
+
+The lib embeds the puzzle input at compile time with `include_str!("../input.txt")`. A day crate won't compile without its `input.txt`, and because the workspace globs every `day*`, a day missing it breaks a root-level `cargo build` or `cargo test`. Use `-p` to avoid that.
+
+## Commands
+
+```sh
+cargo run -p aoc_2026_day02            # run a day
+cargo test -p aoc_2026_day02           # all tests for a day
+cargo test -p aoc_2026_day02 <name>    # a single test (name filter)
+cargo bench -p aoc_2026_day02          # Criterion benchmarks
+```
+
+There is no lint configuration beyond the defaults (`cargo clippy`, `cargo fmt`).
+
+## Day setup tooling
+
+`init-day.mjs` does the full setup for a day: it scaffolds the Rust crate (`Cargo.toml`, `src/lib.rs` with empty `part_one`/`part_two`, `src/main.rs`, `benches/aoc_bench.rs`, skipping files that already exist) and downloads the puzzle page and personal input from adventofcode.com. It needs a recent Node (`import.meta.main`, `process.loadEnvFile`):
+
+```sh
+node init-day.mjs <day>    # day in [1,25]
+```
 
 - It authenticates with `AOC_SESSION_COOKIE` from a `.env` file in the repo root. Don't print or commit `.env`.
-- `.gitignore` excludes `.env*`, the downloaded `<n>.html` pages, and `input.txt`, so inputs and puzzle text are never committed. Puzzle text and input live only on disk, so read `dayNN/<n>.html` for the problem statement when the user asks about it.
+- `.gitignore` excludes `.env*`, the downloaded `<n>.html` pages, `input.txt` and `target/`, so inputs and puzzle text are never committed. Puzzle text and input live only on disk, so read `dayNN/<n>.html` for the problem statement when the user asks about it.
 - `.vscode/launch.json` has one debug config that runs `init-day.mjs` for day 1.
+- The repo uses SHA-256 object hashes (`git init --object-format=sha256`). Don't re-initialize it as SHA-1.

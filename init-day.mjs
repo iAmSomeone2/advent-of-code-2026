@@ -55,6 +55,45 @@ async function hasFile(path) {
     return true;
 }
 
+const LIB_RS_BASE = `pub fn part_one() {}\npub fn part_two() {}`;
+
+/** @param {string} nn zero-padded day number */
+const cargoToml = (nn) => `[package]
+name = "aoc_2026_day${nn}"
+version = "0.1.0"
+edition = "2024"
+
+[dev-dependencies]
+criterion = { version = "0.8.2", features = ["html_reports"] }
+
+[lib]
+name = "aoc_day${nn}"
+
+[[bench]]
+name = "aoc_bench"
+harness = false
+`;
+
+/** @param {string} nn zero-padded day number */
+const mainRs = (nn) => `use aoc_day${nn}::*;
+
+fn main() {
+    part_one();
+    part_two();
+}
+`;
+
+/** @param {string} nn zero-padded day number */
+const benchRs = (nn) => `use aoc_day${nn}::*;
+use criterion::{Criterion, criterion_group, criterion_main};
+use std::{hint::black_box, sync::LazyLock};
+
+fn day${nn}_benchmark(c: &mut Criterion) {}
+
+criterion_group!(benches, day${nn}_benchmark);
+criterion_main!(benches);
+`;
+
 class Initializer {
     static #basePath = "https://adventofcode.com/2026/";
 
@@ -133,6 +172,33 @@ class Initializer {
     }
 
     /**
+     * Scaffold the day's Rust crate. Existing files are never overwritten.
+     */
+    async scaffoldCrate() {
+        const dayDir = await this.#ensureDayDir();
+        const nn = this.#day.toString().padStart(2, "0");
+
+        await fs.mkdir(path.join(dayDir, "src"), { recursive: true });
+        await fs.mkdir(path.join(dayDir, "benches"), { recursive: true });
+
+        const files = {
+            "Cargo.toml": cargoToml(nn),
+            "src/lib.rs": LIB_RS_BASE + "\n",
+            "src/main.rs": mainRs(nn),
+            "benches/aoc_bench.rs": benchRs(nn),
+        };
+
+        for (const [relPath, content] of Object.entries(files)) {
+            try {
+                await fs.writeFile(path.join(dayDir, relPath), content, { flag: "wx" });
+            } catch (reason) {
+                if (reason?.code !== "EEXIST") throw reason;
+                console.log(`Skipping existing file: ${path.join(dayDir, relPath)}`);
+            }
+        }
+    }
+
+    /**
      * Fetch the day's challenge
      */
     async getChallengeFile() {
@@ -188,6 +254,9 @@ if (import.meta.main) {
     loadEnvFile();
 
     const initializer = new Initializer();
+    console.log("Scaffolding Rust crate...");
+    await initializer.scaffoldCrate();
+
     console.log("Downloading challenge info...");
     await initializer.getChallengeFile();
 

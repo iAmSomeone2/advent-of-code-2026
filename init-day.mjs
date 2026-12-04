@@ -4,6 +4,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { loadEnvFile } from "node:process";
 
+import html2md from "./html2md.mjs";
+
 /**
  * 
  * @param {number} day Index of day for AoC challenge
@@ -203,7 +205,7 @@ class Initializer {
      */
     async getChallengeFile() {
         const dayDir = await this.#ensureDayDir();
-        const challengePath = path.join(dayDir, `${this.#day}.html`);
+        const challengePath = path.join(dayDir, `${this.#day}.md`);
 
         // if (hasFile(challengePath)) return; // Nothing to do.
 
@@ -218,8 +220,9 @@ class Initializer {
         if (!response.ok) {
             throw new Error("Challenge download failed!", { cause: response.statusText });
         }
+        const md = html2md(await response.text());
 
-        await fs.writeFile(challengePath, response.body);
+        await fs.writeFile(challengePath, md);
     }
 
     /**

@@ -24,7 +24,7 @@ Each `dayNN/` is its own crate (`aoc_2026_dayNN`) with:
 - `src/lib.rs`: the solution (`part_one`, `part_two`, helpers) plus its `#[cfg(test)]` unit tests. The lib is named `aoc_dayNN`.
 - `src/main.rs`: thin binary that calls into the lib (`use aoc_dayNN::*`).
 - `benches/aoc_bench.rs`: Criterion benchmark (`harness = false`) that imports the lib.
-- `<n>.html` (puzzle page, unpadded, e.g. `2.html`) and `input.txt`, both gitignored.
+- `<n>.md` (puzzle text converted to Markdown, unpadded, e.g. `2.md`) and `input.txt`, both gitignored. Older or manually fetched days may also have a raw `<n>.html`.
 
 The lib embeds the puzzle input at compile time with `include_str!("../input.txt")`. A day crate won't compile without its `input.txt`, and because the workspace globs every `day*`, a day missing it breaks a root-level `cargo build` or `cargo test`. Use `-p` to avoid that.
 
@@ -41,13 +41,13 @@ There is no lint configuration beyond the defaults (`cargo clippy`, `cargo fmt`)
 
 ## Day setup tooling
 
-`init-day.mjs` does the full setup for a day: it scaffolds the Rust crate (`Cargo.toml`, `src/lib.rs` with empty `part_one`/`part_two`, `src/main.rs`, `benches/aoc_bench.rs`, skipping files that already exist) and downloads the puzzle page and personal input from adventofcode.com. It needs a recent Node (`import.meta.main`, `process.loadEnvFile`):
+`init-day.mjs` does the full setup for a day: it scaffolds the Rust crate (`Cargo.toml`, `src/lib.rs` with empty `part_one`/`part_two`, `src/main.rs`, `benches/aoc_bench.rs`, skipping files that already exist) and downloads the puzzle and personal input from adventofcode.com. The puzzle page is converted from HTML to Markdown by `html2md.mjs` (regex-based; it extracts the `day-desc` articles for parts one and two). It needs a recent Node (`import.meta.main`, `process.loadEnvFile`):
 
 ```sh
 node init-day.mjs <day>    # day in [1,25]
 ```
 
 - It authenticates with `AOC_SESSION_COOKIE` from a `.env` file in the repo root. Don't print or commit `.env`.
-- `.gitignore` excludes `.env*`, the downloaded `<n>.html` pages, `input.txt` and `target/`, so inputs and puzzle text are never committed. Puzzle text and input live only on disk, so read `dayNN/<n>.html` for the problem statement when the user asks about it.
+- `.gitignore` excludes `.env*`, the downloaded `<n>.md`/`<n>.html` pages, `input.txt` and `target/`, so inputs and puzzle text are never committed. Puzzle text and input live only on disk, so read `dayNN/<n>.md` for the problem statement when the user asks about it.
 - `.vscode/launch.json` has one debug config that runs `init-day.mjs` for day 1.
 - The repo uses SHA-256 object hashes (`git init --object-format=sha256`). Don't re-initialize it as SHA-1.

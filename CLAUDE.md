@@ -15,6 +15,8 @@ Personal workspace for the 2026 Advent of Code challenge. It is a casual challen
 - **Unit tests are a special case.** Agents may perform trivial or tedious edits to unit tests only after either:
   1. The user has already created some unit tests and/or an implementation which demonstrate clear understanding of what the puzzle's solution is.
   2. The user has demonstrated that they understand what the puzzle's solution should be, but their existing unit tests were desgined around an incorrect understanding of the puzzle.
+- **Benchmarks are fair game.** Once the user has completed the puzzle, you are free write matching benchmarks in `dayNN/benches/aoc_bench.rs`. Benchmarks should avoid tasks with highly-variable runtimes such as writing to `stdout`. Minor changes to the exposed API of `dayNN/src/lib.rs` are allowed so that
+benchmarks are reflective of the actual computational cost of the solutions' algorithms.
 
 These rules cover puzzle solutions only. Changes to the tooling (`init-day.mjs`) are fine.
 

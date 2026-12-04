@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::ops::{Index, IndexMut, SubAssign};
 use std::{
     ops::{Add, Sub},
     str::FromStr,
@@ -81,6 +82,12 @@ impl Sub<usize> for Waypoint {
     }
 }
 
+impl SubAssign<usize> for Waypoint {
+    fn sub_assign(&mut self, rhs: usize) {
+        *self = *self - rhs;
+    }
+}
+
 impl Add<Waypoint> for usize {
     type Output = usize;
 
@@ -115,10 +122,10 @@ impl Waypoint {
     /// such a key is found
     fn pop_next_most_distant(self, points: &mut HashMap<Self, usize>) -> Option<(Self, usize)> {
         if points.is_empty() {
-            return None;
+            None
         } else if points.len() == 1 {
             // goofy workaround for popping the last entry in the map
-            return points.drain().last();
+            points.drain().last()
         } else {
             let mut most_distant = self.most_distant_other();
             loop {
@@ -154,6 +161,96 @@ impl FromStr for RobotProgram {
     }
 }
 
+#[derive(Debug, Default)]
+#[repr(C, align(8))]
+pub struct WaypointCounts([u32; 6]);
+
+impl Index<Waypoint> for WaypointCounts {
+    type Output = u32;
+
+    fn index(&self, index: Waypoint) -> &Self::Output {
+        &self.0[index as usize]
+    }
+}
+
+impl IndexMut<Waypoint> for WaypointCounts {
+    fn index_mut(&mut self, index: Waypoint) -> &mut Self::Output {
+        &mut self.0[index as usize]
+    }
+}
+
+impl WaypointCounts {
+    pub fn optimal_distance(&self) -> u32 {
+        let mut current_point = Waypoint::Red;
+        let mut prev_point: Waypoint = Waypoint::Red;
+        let mut total = 0;
+
+        loop {
+            let count = self[current_point];
+            if count > 0 {
+                // Account for the distance only if `current_point` returns a count
+                let point_distance = prev_point.distance(current_point) as u32;
+                let loop_distance = (count - 1) * 6;
+
+                total += point_distance + loop_distance;
+                prev_point = current_point;
+            }
+
+            current_point -= 1;
+            if current_point == Waypoint::Red {
+                return total;
+            }
+        }
+    }
+}
+
+pub struct WaypointOptimizer {
+    counts: WaypointCounts,
+    index: Waypoint,
+    first_step: bool,
+}
+
+impl Iterator for WaypointOptimizer {
+    type Item = (Waypoint, u32);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.index == Waypoint::Red && !self.first_step {
+            None
+        } else {
+            let index = self.index;
+            let value = self.counts[index];
+
+            self.index -= 1;
+            self.first_step = false;
+
+            Some((index, value))
+        }
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (6, Some(6))
+    }
+}
+
+impl ExactSizeIterator for WaypointOptimizer {
+    fn len(&self) -> usize {
+        6
+    }
+}
+
+impl IntoIterator for WaypointCounts {
+    type Item = (Waypoint, u32);
+    type IntoIter = WaypointOptimizer;
+
+    fn into_iter(self) -> Self::IntoIter {
+        WaypointOptimizer {
+            counts: self,
+            index: Waypoint::Red,
+            first_step: true,
+        }
+    }
+}
+
 impl RobotProgram {
     /// Makes a single move, returning the distance travelled
     fn step(&mut self) -> usize {
@@ -167,7 +264,7 @@ impl RobotProgram {
     }
 
     /// Executes the loaded program, returning the total distance travelled.
-    fn exec(&mut self) -> usize {
+    pub fn exec(&mut self) -> usize {
         let mut total_distance = 0;
         while self.index_ptr < self.instructions.len() {
             total_distance += self.step();
@@ -182,44 +279,32 @@ impl RobotProgram {
     }
 
     /// Sorts the program's instructions so that the robot travels the furthest possible distance.
-    fn optimize(&mut self) {
-        let mut points: HashMap<Waypoint, usize> =
-            self.instructions
-                .iter()
-                .fold(HashMap::new(), |mut acc, waypoint| {
-                    let count = acc.entry(*waypoint).or_default();
-                    *count += 1;
-                    acc
-                });
-
-        let mut current_point = Some(Waypoint::Red);
-        self.instructions.clear();
-
-        // Dump all of our Reds first
-        if let Some((point, count)) = points.remove_entry(&Waypoint::Red) {
-            for _ in 0..count {
-                self.instructions.push(point);
-            }
+    pub fn optimize(&mut self) {
+        let mut counts = WaypointCounts::default();
+        for point in self.instructions.drain(..) {
+            counts[point] += 1;
         }
 
-        while let Some(current_pt) = current_point
-            && !points.is_empty()
-        {
-            if let Some((point, count)) = current_pt.pop_next_most_distant(&mut points) {
-                for _ in 0..count {
-                    self.instructions.push(point);
-                }
-                current_point = Some(point);
-            } else {
-                current_point = None;
-            }
-        }
+        self.instructions.extend(
+            counts
+                .into_iter()
+                .flat_map(|(point, count)| std::iter::repeat_n(point, count as usize)),
+        );
 
         self.reset();
     }
+
+    pub fn optimal_distance(&self) -> u32 {
+        let mut counts = WaypointCounts::default();
+        for point in &self.instructions {
+            counts[*point] += 1;
+        }
+
+        counts.optimal_distance()
+    }
 }
 
-const INPUT_TEXT: &str = include_str!("../input.txt");
+pub const INPUT_TEXT: &str = include_str!("../input.txt");
 
 static PROGRAM: LazyLock<RobotProgram> =
     LazyLock::new(|| RobotProgram::from_str(INPUT_TEXT).unwrap());
@@ -235,9 +320,8 @@ pub fn part_one() {
 /// Execute the solution for part 2
 pub fn part_two() {
     println!("===== Part 2 =====");
-    let mut prgrm = PROGRAM.clone();
-    prgrm.optimize();
-    let distance = prgrm.exec();
+    let prgrm = PROGRAM.clone();
+    let distance = prgrm.optimal_distance();
     println!("Result: {distance}\n");
 }
 
@@ -317,6 +401,47 @@ mod tests {
         }
     }
 
+    /// Best total over every ordering of `points`.
+    fn brute_force_best(points: &mut Vec<Waypoint>, k: usize) -> usize {
+        if k == points.len() {
+            let mut prgrm = RobotProgram {
+                instructions: points.clone(),
+                ..Default::default()
+            };
+            return prgrm.exec();
+        }
+        (k..points.len())
+            .map(|i| {
+                points.swap(k, i);
+                let best = brute_force_best(points, k + 1);
+                points.swap(k, i);
+                best
+            })
+            .max()
+            .unwrap()
+    }
+
+    #[test]
+    fn test_optimize_is_optimal() {
+        const LETTERS: &[u8] = b"roygbv";
+
+        // Every string over the six waypoints, up to length 5.
+        for len in 1..=5u32 {
+            for n in 0..6usize.pow(len) {
+                let input: String = (0..len)
+                    .map(|d| LETTERS[n / 6usize.pow(d) % 6] as char)
+                    .collect();
+
+                let mut prgrm = RobotProgram::from_str(&input).unwrap();
+                prgrm.optimize();
+                let actual = prgrm.exec();
+
+                let expected = brute_force_best(&mut prgrm.instructions.clone(), 0);
+                assert_eq!(actual, expected, "input: {input}");
+            }
+        }
+    }
+
     #[test]
     fn test_optimize_program() {
         struct TestCase {
@@ -351,6 +476,32 @@ mod tests {
 
             assert_eq!(actual, case.expected);
             let actual_distance = prgrm.exec();
+            assert_eq!(actual_distance, case.distance);
+        }
+    }
+
+    #[test]
+    fn test_optimal_distance() {
+        struct TestCase {
+            input: &'static str,
+            distance: u32,
+        }
+
+        const TEST_CASES: &[TestCase] = &[
+            TestCase {
+                input: "rybryb",
+                distance: 32,
+            },
+            TestCase {
+                input: "vrvbvg",
+                distance: 33,
+            },
+        ];
+
+        for case in TEST_CASES {
+            let prgrm = RobotProgram::from_str(case.input).unwrap();
+            let actual_distance = prgrm.optimal_distance();
+
             assert_eq!(actual_distance, case.distance);
         }
     }

@@ -12,6 +12,9 @@ Personal workspace for the 2026 Advent of Code challenge. It is a casual challen
 - **Never give away answers.** Don't state a puzzle's answer or reveal the full solution approach.
 - **Act as a rubber duck.** Let the user bounce ideas and thoughts off you. Ask clarifying questions, restate their reasoning, and point out gaps.
 - **Hints are allowed** when they steer the user in the right direction. Keep them nudges (a concept, a data structure to consider, an edge case to check), not walkthroughs.
+- **Unit tests are a special case.** Agents may perform trivial or tedious edits to unit tests only after either:
+  1. The user has already created some unit tests and/or an implementation which demonstrate clear understanding of what the puzzle's solution is.
+  2. The user has demonstrated that they understand what the puzzle's solution should be, but their existing unit tests were desgined around an incorrect understanding of the puzzle.
 
 These rules cover puzzle solutions only. Changes to the tooling (`init-day.mjs`) are fine.
 

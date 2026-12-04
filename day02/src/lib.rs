@@ -31,32 +31,18 @@ impl core::fmt::Display for Waypoint {
     }
 }
 
-impl From<char> for Waypoint {
-    fn from(value: char) -> Self {
-        match value {
-            'r' => Waypoint::Red,
-            'o' => Waypoint::Orange,
-            'y' => Waypoint::Yellow,
-            'g' => Waypoint::Green,
-            'b' => Waypoint::Blue,
-            'v' => Waypoint::Violet,
-            _ => unreachable!("Something is wrong with the input data!"),
-        }
-    }
-}
+impl TryFrom<char> for Waypoint {
+    type Error = ();
 
-impl TryFrom<i32> for Waypoint {
-    type Error = &'static str;
-
-    fn try_from(value: i32) -> Result<Self, Self::Error> {
+    fn try_from(value: char) -> Result<Self, Self::Error> {
         match value {
-            0 => Ok(Self::Red),
-            1 => Ok(Self::Orange),
-            2 => Ok(Self::Yellow),
-            3 => Ok(Self::Green),
-            4 => Ok(Self::Blue),
-            5 => Ok(Self::Violet),
-            _ => Err("value out of range"),
+            'r' => Ok(Waypoint::Red),
+            'o' => Ok(Waypoint::Orange),
+            'y' => Ok(Waypoint::Yellow),
+            'g' => Ok(Waypoint::Green),
+            'b' => Ok(Waypoint::Blue),
+            'v' => Ok(Waypoint::Violet),
+            _ => Err(()),
         }
     }
 }
@@ -81,13 +67,7 @@ impl Sub<usize> for Waypoint {
     type Output = Waypoint;
 
     fn sub(self, rhs: usize) -> Self::Output {
-        let (value, did_wrap) = (self as usize).overflowing_sub(rhs);
-        let value = if did_wrap {
-            let overflow = usize::MAX - value;
-            5 - (overflow % 6)
-        } else {
-            value
-        };
+        let value = (self as usize + 6 - rhs % 6) % 6;
 
         match value {
             0 => Self::Red,
@@ -110,35 +90,44 @@ impl Add<Waypoint> for usize {
 }
 
 impl Waypoint {
-    fn distance(&self, other: Self) -> usize {
+    /// Computes the distance between two [Waypoint]s.
+    ///
+    /// **NOTE:** A full cycle is a distance of 6. Therefore, getting the distance between [Waypoint]s of the same value will
+    /// always return 6.
+    fn distance(self, other: Self) -> usize {
         const MAX_DISTANCE: usize = 6;
 
-        if *self == other {
+        if self == other {
             MAX_DISTANCE
-        } else if other < *self {
-            (MAX_DISTANCE - *self) + other
+        } else if other < self {
+            (MAX_DISTANCE - self) + other
         } else {
-            (other - *self) as usize
+            (other - self) as usize
         }
     }
 
-    fn most_distant(&self) -> Self {
-        *self - 1
+    /// Computes the next most-distant [Waypoint] in the cycle which is not `self`.
+    fn most_distant_other(self) -> Self {
+        self - 1
     }
 
-    fn pop_next_most_distant(&self, points: &mut HashMap<Self, usize>) -> Option<(Self, usize)> {
+    /// Given a [HashMap] of points, attempts to locate whichever key would produce the next most-distance step from `self`. If
+    /// such a key is found
+    fn pop_next_most_distant(self, points: &mut HashMap<Self, usize>) -> Option<(Self, usize)> {
         if points.is_empty() {
             return None;
-        }
-
-        let mut most_distant = self.most_distant();
-        for _ in 0..5 {
-            if let Some(count) = points.remove(&most_distant) {
-                return Some((most_distant, count));
+        } else if points.len() == 1 {
+            // goofy workaround for popping the last entry in the map
+            return points.drain().last();
+        } else {
+            let mut most_distant = self.most_distant_other();
+            loop {
+                if let Some(count) = points.remove(&most_distant) {
+                    return Some((most_distant, count));
+                }
+                most_distant = most_distant.most_distant_other();
             }
-            most_distant = most_distant.most_distant();
         }
-        None
     }
 }
 
@@ -153,7 +142,11 @@ impl FromStr for RobotProgram {
     type Err = ();
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let instructions = s.trim().chars().map(Waypoint::from).collect();
+        let instructions = s
+            .trim()
+            .chars()
+            .filter_map(|value| Waypoint::try_from(value).ok())
+            .collect();
         Ok(Self {
             instructions,
             ..Default::default()
@@ -181,6 +174,11 @@ impl RobotProgram {
         }
 
         total_distance
+    }
+
+    fn reset(&mut self) {
+        self.index_ptr = 0;
+        self.current_pt = Waypoint::Red;
     }
 
     /// Sorts the program's instructions so that the robot travels the furthest possible distance.
@@ -216,6 +214,8 @@ impl RobotProgram {
                 current_point = None;
             }
         }
+
+        self.reset();
     }
 }
 
@@ -260,7 +260,7 @@ mod tests {
         }
     }
 
-    const TEST_INPUTS: [(&'static str, usize); 4] = [
+    const TEST_INPUTS: [(&str, usize); 4] = [
         ("obbvb", 16),
         ("roygbv", 11),
         ("vbgyor", 30),

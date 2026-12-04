@@ -5,6 +5,19 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "Debug unit tests in executable 'aoc_2026_day02'",
+            "type": "lldb",
+            "request": "launch",
+            "cargo": {
+                "args": [
+                    "test",
+                    "--bin=aoc_2026_day02",
+                    "--package=aoc_2026_day02"
+                ]
+            }
+        },
+        
+        {
             "type": "node",
             "request": "launch",
             "name": "Launch Program",

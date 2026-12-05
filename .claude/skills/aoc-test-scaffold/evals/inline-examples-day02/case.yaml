@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: inline-examples-day02
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  Inline <code> programs with stated distances (obbvb 16, roygbv 11, vbgyor 30, vvvvvv 35; part two rybryb 32, vrvbvg 33, groovyyoyo 55, roygbvroygbvroygbv 103) are scaffolded; the illustrative <pre> diagrams are not.

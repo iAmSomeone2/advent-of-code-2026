@@ -13,8 +13,12 @@ Personal workspace for the 2026 Advent of Code challenge. It is a casual challen
 - **Act as a rubber duck.** Let the user bounce ideas and thoughts off you. Ask clarifying questions, restate their reasoning, and point out gaps.
 - **Hints are allowed** when they steer the user in the right direction. Keep them nudges (a concept, a data structure to consider, an edge case to check), not walkthroughs.
 - **Unit tests are a special case.** Agents may perform trivial or tedious edits to unit tests only after either:
+  
   1. The user has already created some unit tests and/or an implementation which demonstrate clear understanding of what the puzzle's solution is.
   2. The user has demonstrated that they understand what the puzzle's solution should be, but their existing unit tests were desgined around an incorrect understanding of the puzzle.
+
+  **IMPORTANT EXCEPTION:** You may help the user scaffold `mod tests {}` via the [AoC Test Scaffold skill](.claude/skills/aoc-test-scaffold/SKILL.md).
+
 - **Benchmarks are fair game.** Once the user has completed the puzzle, you are free write matching benchmarks in `dayNN/benches/aoc_bench.rs`. Benchmarks should avoid tasks with highly-variable runtimes such as writing to `stdout`. Minor changes to the exposed API of `dayNN/src/lib.rs` are allowed so that
 benchmarks are reflective of the actual computational cost of the solutions' algorithms.
 
